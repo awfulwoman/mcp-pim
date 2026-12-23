@@ -375,6 +375,19 @@ class _FakeContactsServer:
         if not (body.get("name") or "").strip():
             return JSONResponse({"error": {"code": "validation_error", "message": "name is required and must be non-empty"}}, status_code=400)
 
+        # Mirror apple-contacts-server's `models.LabeledValue`: emails/phones/urls
+        # must be lists of {"label", "value"} objects, never bare strings (the real
+        # backend answers 400), and a missing label defaults to "home".
+        for field in ("emails", "phones", "urls"):
+            entries = body.get(field) or []
+            for entry in entries:
+                if not isinstance(entry, dict) or not isinstance(entry.get("value"), str):
+                    return JSONResponse(
+                        {"error": {"code": "validation_error", "message": f"{field}: Input should be a valid dictionary or instance of LabeledValue"}},
+                        status_code=400,
+                    )
+            body[field] = [{"label": e.get("label") or "home", "value": e["value"]} for e in entries]
+
         db[body["id"]] = body
         return JSONResponse(body)
 

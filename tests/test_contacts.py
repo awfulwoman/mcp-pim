@@ -19,7 +19,10 @@ def test_create_then_list(cn):
     created = json.loads(cn.create_contact("Alice Smith", organisation="ACME", emails="alice@example.com,alice@work.com"))
     assert created["name"] == "Alice Smith"
     assert created["organisation"] == "ACME"
-    assert created["emails"] == ["alice@example.com", "alice@work.com"]
+    assert created["emails"] == [
+        {"label": "home", "value": "alice@example.com"},
+        {"label": "home", "value": "alice@work.com"},
+    ]
     assert created["id"]
 
     listed = json.loads(cn.list_contacts())
@@ -38,8 +41,8 @@ def test_create_with_phones_urls_birthday_address(cn):
         address_postal_code="10115",
         address_country="Germany",
     ))
-    assert created["phones"] == ["+1 555-1234"]
-    assert created["urls"] == ["https://example.com"]
+    assert created["phones"] == [{"label": "home", "value": "+1 555-1234"}]
+    assert created["urls"] == [{"label": "home", "value": "https://example.com"}]
     assert created["birthday"] == "1990-05-01"
     assert created["addresses"] == [{
         "street": "1 Main St", "city": "Berlin", "state": "", "postal_code": "10115", "country": "Germany",
@@ -82,13 +85,21 @@ def test_update_contact_changes_only_given_fields(cn):
     assert updated["name"] == "Alice Smith"
     assert updated["organisation"] == "ACME"
     assert updated["job_title"] == "Engineer"
-    assert updated["emails"] == ["alice@example.com"]
+    assert updated["emails"] == [{"label": "home", "value": "alice@example.com"}]
 
 
 def test_update_contact_replaces_emails_when_given(cn):
     created = json.loads(cn.create_contact("Alice Smith", emails="old@example.com"))
     updated = json.loads(cn.update_contact(created["id"], emails="new@example.com"))
-    assert updated["emails"] == ["new@example.com"]
+    assert updated["emails"] == [{"label": "home", "value": "new@example.com"}]
+
+
+def test_update_contact_keeps_existing_labels_when_emails_not_given(cn):
+    """A read-modify-write must send existing labelled entries back unchanged
+    (e.g. a native contact's raw `_$!<Work>!$_` token), not flatten them."""
+    created = json.loads(cn.create_contact("Alice Smith", emails="alice@example.com"))
+    updated = json.loads(cn.update_contact(created["id"], job_title="Engineer"))
+    assert updated["emails"] == created["emails"]
 
 
 def test_update_contact_missing_id_errors(cn):

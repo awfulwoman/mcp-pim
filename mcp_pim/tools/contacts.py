@@ -12,8 +12,10 @@ def init(config: ContactsServerConfig) -> None:
     store.init(config)
 
 
-def _split_csv(v: str) -> list[str]:
-    return [t.strip() for t in v.split(",") if t.strip()]
+def _split_csv(v: str) -> list[dict]:
+    """Comma-separated values -> `[{"value": ...}]`. The backend's `LabeledValue`
+    model rejects bare strings with a 400; an omitted label defaults to "home"."""
+    return [{"value": t.strip()} for t in v.split(",") if t.strip()]
 
 
 def lookup_contact(name: str) -> str:
@@ -29,8 +31,8 @@ def search_contacts(query: str) -> str:
     results = []
     for c in store.list_contacts():
         name_match = q in c["name"].lower() or q in (c.get("nickname") or "").lower()
-        email_match = any(q in e.lower() for e in c["emails"])
-        phone_match = any(q in p.lower() for p in c["phones"])
+        email_match = any(q in e["value"].lower() for e in c["emails"])
+        phone_match = any(q in p["value"].lower() for p in c["phones"])
         org_match = q in (c.get("organisation") or "").lower()
         if name_match or email_match or phone_match or org_match:
             results.append(c)
